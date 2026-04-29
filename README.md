@@ -80,6 +80,6 @@ pip install -r requirements.txt
 ---
 
 ##  Team
+[Matheus Moura](https://ebape.fgv.br/en/people/matheus-moura)
 <br>[Renato Aranha](https://errearanhas.github.io/)
-<br>[Matheus Moura](https://ebape.fgv.br/en/people/matheus-moura)
 <br>[Lars Norden](https://ebape.fgv.br/en/people/lars-norden)
