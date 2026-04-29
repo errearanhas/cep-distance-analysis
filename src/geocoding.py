@@ -129,3 +129,128 @@ def geocode_ceps(df: pd.DataFrame, cep_col="cep") -> pd.DataFrame:
     con.close()
 
     return df
+
+
+def enrich_missing_with_cep_aberto(
+    df: pd.DataFrame,
+    csv_path: str,
+    persist_cache: bool = True
+) -> pd.DataFrame:
+    """
+    Enriquece linhas com geo_source='missing' usando resultados
+    previamente consultados na API CEP Aberto.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame resultante de geocode_ceps().
+    csv_path : str
+        Caminho para CSV contendo resultados da API CEP Aberto.
+    persist_cache : bool
+        Se True, salva novos CEPs no cache DuckDB.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame atualizado.
+    """
+
+    df = df.copy()
+
+    # -------------------------------------
+    # carregar csv CEP Aberto
+    # -------------------------------------
+    ext = pd.read_csv(csv_path)
+
+    required_cols = ["cep_consultado", "latitude", "longitude"]
+
+    missing_cols = [c for c in required_cols if c not in ext.columns]
+    if missing_cols:
+        raise ValueError(
+            f"CSV não contém colunas obrigatórias: {missing_cols}"
+        )
+
+    # -------------------------------------
+    # normalizar CEP
+    # -------------------------------------
+    ext["cep_consultado"] = (
+        ext["cep_consultado"]
+        .astype(str)
+        .str.replace(".0", "", regex=False)
+        .str.zfill(8)
+    )
+
+    ext = ext.rename(
+        columns={
+            "latitude": "lat_new",
+            "longitude": "lon_new"
+        }
+    )
+
+    ext = ext[
+        ["cep_consultado", "lat_new", "lon_new"]
+    ].dropna()
+
+    # -------------------------------------
+    # merge
+    # -------------------------------------
+    df = df.merge(
+        ext,
+        left_on="cep_clean",
+        right_on="cep_consultado",
+        how="left"
+    )
+
+    # -------------------------------------
+    # atualizar apenas missings
+    # -------------------------------------
+    mask = (
+        df["geo_source"] == "missing"
+    ) & (
+        df["lat_new"].notna()
+    )
+
+    updated = mask.sum()
+
+    df.loc[mask, "lat"] = df.loc[mask, "lat_new"]
+    df.loc[mask, "lon"] = df.loc[mask, "lon_new"]
+    df.loc[mask, "geo_source"] = "base_cep_aberto"
+    df.loc[mask, "geo_status"] = True
+
+    # -------------------------------------
+    # persistir cache
+    # -------------------------------------
+    if persist_cache and updated > 0:
+        con = duckdb.connect(DB_PATH)
+
+        rows = df.loc[mask, ["cep_clean", "lat", "lon"]].drop_duplicates()
+
+        for row in rows.itertuples(index=False):
+            con.execute("""
+                INSERT OR REPLACE INTO cep_cache
+                VALUES (?, ?, ?, ?)
+            """, [
+                row.cep_clean,
+                row.lat,
+                row.lon,
+                "base_cep_aberto"
+            ])
+
+        con.close()
+
+    # -------------------------------------
+    # limpeza
+    # -------------------------------------
+    df = df.drop(
+        columns=[
+            "cep_consultado",
+            "lat_new",
+            "lon_new"
+        ],
+        errors="ignore"
+    )
+
+    print(f"✅ CEPs enriquecidos via CEP Aberto: {updated}")
+    print(f"📊 Cobertura final: {df['geo_status'].mean():.2%}")
+
+    return df
