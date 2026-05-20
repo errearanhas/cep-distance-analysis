@@ -1,0 +1,10 @@
+1) baixar OSM Brasil (brazil-latest.osm.pbf)
+https://download.geofabrik.de/south-america/brazil.html
+
+2) gerar o parquet a partir de src/extract_ceps_pyosmium.py (cep_latlon_osm.parquet)
+
+3) plugar o parquet no geocoding.py, eliminando o fallback, e executar (cep_latlon_osm.parquet)
+
+4) usar a API do Cep Aberto (https://www.cepaberto.com) para buscar os nao encontrados. Salvar em csv's. Ver notebook test.ipynb.
+
+5) usar os csv's para enriquecer os dataframes (ver enrich_cep_aberto.ipynb).

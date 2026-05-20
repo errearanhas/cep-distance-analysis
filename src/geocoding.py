@@ -190,7 +190,8 @@ def enrich_missing_with_cep_aberto(
     ext = ext[
         ["cep_consultado", "lat_new", "lon_new"]
     ].dropna()
-
+    
+                              
     # -------------------------------------
     # merge
     # -------------------------------------
@@ -200,6 +201,8 @@ def enrich_missing_with_cep_aberto(
         right_on="cep_consultado",
         how="left"
     )
+    
+    df = df.drop_duplicates()
 
     # -------------------------------------
     # atualizar apenas missings
