@@ -124,7 +124,7 @@ def geocode_ceps(df: pd.DataFrame, cep_col="cep") -> pd.DataFrame:
 
     coverage = df["geo_status"].mean()
 
-    print(f"\n📊 Cobertura: {coverage:.2%}")
+    print(f"📊 Cobertura: {coverage:.2%}\n")
 
     con.close()
 
