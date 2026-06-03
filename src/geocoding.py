@@ -68,7 +68,7 @@ def geocode_ceps(df: pd.DataFrame, cep_col="cep") -> pd.DataFrame:
 
     ceps = df["cep_clean"].dropna().unique()
 
-    print(f"🔍 CEPs únicos: {len(ceps)}")
+    print(f"🔍 CEPs únicos no dataset fornecido: {len(ceps)}")
 
     # -------------------------------------
     # Buscar no cache
