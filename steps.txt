@@ -8,3 +8,10 @@ https://download.geofabrik.de/south-america/brazil.html
 4) usar a API do Cep Aberto (https://www.cepaberto.com) para buscar os nao encontrados. Salvar em csv's. Ver notebook test.ipynb.
 
 5) usar os csv's para enriquecer os dataframes (ver enrich_cep_aberto.ipynb).
+
+6) realizar verificação para avaliar quantos cep ainda nao foram geolocalizados (ver sanity_check.ipynb). Tentar recuperar em:
+https://viacep.com.br/
+https://buscacepinter.correios.com.br/
+https://cepify.com.br/
+
+7) comecar a calcular distancias, usando as geolocalizacoes obtidas (ver get_dists.ipynb)
