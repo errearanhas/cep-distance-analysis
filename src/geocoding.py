@@ -173,12 +173,21 @@ def enrich_missing_with_cep_aberto(
     # -------------------------------------
     # normalizar CEP
     # -------------------------------------
-    ext["cep_consultado"] = (
-        ext["cep_consultado"]
-        .astype(str)
-        .str.replace(".0", "", regex=False)
-        .str.zfill(8)
-    )
+    def normalize_cep(series):
+        return (
+            series
+            .astype(str)
+            .str.replace(r"\.0$", "", regex=True)
+            .str.replace(r"\D", "", regex=True)
+            .str.zfill(8)
+        )
+    
+    # ext["cep_consultado"] = (
+    #     ext["cep_consultado"]
+    #     .astype(str)
+    #     .str.replace(".0", "", regex=False)
+    #     .str.zfill(8)
+    # )
 
     ext = ext.rename(
         columns={
@@ -195,6 +204,9 @@ def enrich_missing_with_cep_aberto(
     # -------------------------------------
     # merge
     # -------------------------------------
+    df["cep_clean"] = normalize_cep(df["cep_clean"])
+    ext["cep_consultado"] = normalize_cep(ext["cep_consultado"])
+
     df = df.merge(
         ext,
         left_on="cep_clean",
