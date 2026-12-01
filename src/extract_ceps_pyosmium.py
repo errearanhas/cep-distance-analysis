@@ -49,6 +49,25 @@ class CEPHandler(osmium.SimpleHandler):
             self.records.append((cep, lat, lon))
 
 
+
+# -----------------------------------
+# verifica metadados do arquivo PBF
+# -----------------------------------
+def get_reference(pbf_path=None):
+    if pbf_path is None:
+        pbf_path = "brazil-260427.osm.pbf" 
+    
+    reader = osmium.io.Reader(pbf_path)
+    
+    header = reader.header()
+    
+    print("Data de referência:", header.get("osmosis_replication_timestamp"))
+    print("Sequência de replicação:", header.get("osmosis_replication_sequence_number"))
+    
+    reader.close()
+
+
+
 # -----------------------------
 # Execução
 # -----------------------------
