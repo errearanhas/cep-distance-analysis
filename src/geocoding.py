@@ -178,20 +178,25 @@ def enrich_missing_with_cep_aberto(
     db_path: str = DB_PATH
 ) -> pd.DataFrame:
     df = df.copy()
-    ext = pd.read_csv(csv_path)
+    ext = pd.read_csv(csv_path, dtype=str)
 
     required_cols = ["cep_consultado", "latitude", "longitude"]
     missing_cols = [c for c in required_cols if c not in ext.columns]
     if missing_cols:
         raise ValueError(f"CSV não contém colunas obrigatórias: {missing_cols}")
 
-    # Normaliza e remove duplicatas ANTES do merge para não multiplicar linhas do df
+    # Garante que AMBAS as chaves de merge sejam string normalizada (8 dígitos)
+    df["cep_clean"] = normalize_cep_series(df["cep_clean"])
     ext["cep_consultado"] = normalize_cep_series(ext["cep_consultado"])
+
+    # Converte lat/lon para float de forma segura
+    ext["lat_new"] = pd.to_numeric(ext["latitude"], errors="coerce")
+    ext["lon_new"] = pd.to_numeric(ext["longitude"], errors="coerce")
+
     ext = (
-        ext[["cep_consultado", "latitude", "longitude"]]
+        ext[["cep_consultado", "lat_new", "lon_new"]]
         .dropna()
         .drop_duplicates(subset=["cep_consultado"])
-        .rename(columns={"latitude": "lat_new", "longitude": "lon_new"})
     )
 
     df = df.merge(ext, left_on="cep_clean", right_on="cep_consultado", how="left")
