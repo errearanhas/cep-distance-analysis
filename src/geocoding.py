@@ -1,7 +1,8 @@
-import duckdb
-import pandas as pd
+import os
 import re
 from typing import Optional
+import duckdb
+import pandas as pd
 
 # -------------------------------------
 # CONFIG
@@ -17,22 +18,34 @@ def normalize_cep(cep) -> Optional[str]:
     if pd.isna(cep):
         return None
 
-    cep = str(cep)
-    cep = cep.split(".")[0]
+    cep = str(cep).split(".")[0]
     cep = re.sub(r"\D", "", cep)
 
-    if len(cep) != 8:
-        return None
+    return cep if len(cep) == 8 else None
 
-    return cep
+
+def normalize_cep_series(series: pd.Series) -> pd.Series:
+    """Versão vetorizada e segura para Series do Pandas (preserva NaN/None)."""
+    cleaned = (
+        series.dropna()
+        .astype(str)
+        .str.split(".")
+        .str[0]
+        .str.replace(r"\D", "", regex=True)
+    )
+    valid = cleaned.where(cleaned.str.len() == 8)
+    return valid.reindex(series.index)
 
 
 # -------------------------------------
 # Inicializar banco
 # -------------------------------------
-def init_db():
-    con = duckdb.connect(DB_PATH)
+def init_db(db_path: str = DB_PATH) -> duckdb.DuckDBPyConnection:
+    db_dir = os.path.dirname(db_path)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
 
+    con = duckdb.connect(db_path)
     con.execute("""
         CREATE TABLE IF NOT EXISTS cep_cache (
             cep VARCHAR PRIMARY KEY,
@@ -41,229 +54,146 @@ def init_db():
             source VARCHAR
         )
     """)
-
     return con
-
-
-# -------------------------------------
-# Carregar base OSM (uma vez só)
-# -------------------------------------
-def load_osm_base():
-    df = pd.read_parquet(OSM_BASE_PATH)
-    df["cep"] = df["cep"].astype(str).str.zfill(8)
-    return df.set_index("cep")
 
 
 # -------------------------------------
 # Geocodificação principal
 # -------------------------------------
-def geocode_ceps(df: pd.DataFrame, cep_col="cep") -> pd.DataFrame:
-    con = init_db()
-
-    print("📥 Carregando base OSM...")
-    osm_base = load_osm_base()
-
+def geocode_ceps(
+    df: pd.DataFrame,
+    cep_col: str = "cep",
+    osm_path: str = OSM_BASE_PATH,
+    db_path: str = DB_PATH
+) -> pd.DataFrame:
     df = df.copy()
-    df["cep_clean"] = df[cep_col].apply(normalize_cep)
+    df["cep_clean"] = normalize_cep_series(df[cep_col])
+    unique_ceps = df["cep_clean"].dropna().unique()
 
-    ceps = df["cep_clean"].dropna().unique()
+    print(f"🔍 CEPs únicos no dataset: {len(df[cep_col])}")
+    print(f"🔍 CEPs únicos válidos no dataset: {len(unique_ceps)}")
 
-    print(f"🔍 CEPs únicos no dataset fornecido: {len(ceps)}")
+    if len(unique_ceps) == 0:
+        df["lat"] = None
+        df["lon"] = None
+        df["geo_source"] = "missing"
+        df["geo_status"] = False
+        return df
 
-    # -------------------------------------
-    # Buscar no cache
-    # -------------------------------------
-    cached = con.execute(f"""
-        SELECT cep, lat, lon
-        FROM cep_cache
-        WHERE cep IN ({','.join(['?'] * len(ceps))})
-    """, ceps.tolist()).fetchdf()
+    con = init_db(db_path)
 
-    cache_map = cached.set_index("cep")[["lat", "lon"]].to_dict("index")
+    # 1. Busca em lote no Cache via JOIN (sem limite de parâmetros IN)
+    ceps_df = pd.DataFrame({"cep": unique_ceps})
+    con.register("target_ceps", ceps_df)
 
-    print(f"⚡ Cache hits: {len(cache_map)}")
+    cached_df = con.execute("""
+        SELECT c.cep, c.lat, c.lon, 'cache' AS geo_source
+        FROM cep_cache c
+        INNER JOIN target_ceps t ON c.cep = t.cep
+    """).fetchdf()
 
-    results = {}
+    print(f"⚡ Cache hits: {len(cached_df)}")
 
-    # -------------------------------------
-    # Lookup
-    # -------------------------------------
-    for cep in ceps:
-        # 1. cache
-        if cep in cache_map:
-            results[cep] = (*cache_map[cep].values(), "cache")
-            continue
+    # 2. Identifica o que faltou no cache e busca no Parquet do OSM direto via DuckDB
+    missing_after_cache = set(unique_ceps) - set(cached_df["cep"])
 
-        # 2. OSM base
-        if cep in osm_base.index:
-            row = osm_base.loc[cep]
-            lat, lon = row["lat"], row["lon"]
+    if missing_after_cache and os.path.exists(osm_path):
+        print("📥 Consultando base OSM para CEPs fora do cache...")
+        missing_df = pd.DataFrame({"cep": list(missing_after_cache)})
+        con.register("missing_ceps", missing_df)
 
-            # salva no cache
+        osm_hits_df = con.execute(f"""
+            SELECT 
+                LPAD(CAST(o.cep AS VARCHAR), 8, '0') AS cep,
+                o.lat,
+                o.lon,
+                'osm' AS source
+            FROM read_parquet('{osm_path}') o
+            INNER JOIN missing_ceps m 
+                ON LPAD(CAST(o.cep AS VARCHAR), 8, '0') = m.cep
+        """).fetchdf()
+
+        # Persiste novos hits do OSM no cache em uma única operação em lote
+        if not osm_hits_df.empty:
+            con.register("new_osm_hits", osm_hits_df)
             con.execute("""
-                INSERT OR REPLACE INTO cep_cache VALUES (?, ?, ?, ?)
-            """, [cep, lat, lon, "osm"])
+                INSERT OR REPLACE INTO cep_cache (cep, lat, lon, source)
+                SELECT cep, lat, lon, source FROM new_osm_hits
+            """)
+            print(f"📍 Novos CEPs encontrados no OSM e salvos no cache: {len(osm_hits_df)}")
 
-            results[cep] = (lat, lon, "osm")
-            continue
-
-        # 3. não encontrado
-        results[cep] = (None, None, "missing")
-
-    # -------------------------------------
-    # Mapear de volta
-    # -------------------------------------
-    df["lat"] = df["cep_clean"].map(lambda c: results.get(c, (None, None, None))[0])
-    df["lon"] = df["cep_clean"].map(lambda c: results.get(c, (None, None, None))[1])
-    df["geo_source"] = df["cep_clean"].map(lambda c: results.get(c, (None, None, None))[2])
-
-    # -------------------------------------
-    # Qualidade
-    # -------------------------------------
-    df["geo_status"] = df["lat"].notna()
-
-    coverage = df["geo_status"].mean()
-
-    print(f"📊 Cobertura: {coverage:.2%}\n")
+        osm_hits_df = osm_hits_df.rename(columns={"source": "geo_source"})
+        lookup_df = pd.concat([cached_df, osm_hits_df], ignore_index=True)
+    else:
+        lookup_df = cached_df
 
     con.close()
 
+    # 3. Merge vetorizado de volta no DataFrame original
+    lookup_df = lookup_df.drop_duplicates(subset=["cep"])
+    df = df.merge(lookup_df, left_on="cep_clean", right_on="cep", how="left", suffixes=("", "_lookup"))
+    if "cep_lookup" in df.columns:
+        df = df.drop(columns=["cep_lookup"])
+
+    df["geo_source"] = df["geo_source"].fillna("missing")
+    df["geo_status"] = df["lat"].notna()
+
+    print(f"📊 Cobertura: {df['geo_status'].mean():.2%}\n")
     return df
 
 
+# -------------------------------------
+# Enriquecimento com CEP Aberto
+# -------------------------------------
 def enrich_missing_with_cep_aberto(
     df: pd.DataFrame,
     csv_path: str,
-    persist_cache: bool = True
+    persist_cache: bool = True,
+    db_path: str = DB_PATH
 ) -> pd.DataFrame:
-    """
-    Enriquece linhas com geo_source='missing' usando resultados
-    previamente consultados na API CEP Aberto.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame resultante de geocode_ceps().
-    csv_path : str
-        Caminho para CSV contendo resultados da API CEP Aberto.
-    persist_cache : bool
-        Se True, salva novos CEPs no cache DuckDB.
-
-    Returns
-    -------
-    pd.DataFrame
-        DataFrame atualizado.
-    """
-
     df = df.copy()
-
-    # -------------------------------------
-    # carregar csv CEP Aberto
-    # -------------------------------------
     ext = pd.read_csv(csv_path)
 
     required_cols = ["cep_consultado", "latitude", "longitude"]
-
     missing_cols = [c for c in required_cols if c not in ext.columns]
     if missing_cols:
-        raise ValueError(
-            f"CSV não contém colunas obrigatórias: {missing_cols}"
-        )
+        raise ValueError(f"CSV não contém colunas obrigatórias: {missing_cols}")
 
-    # -------------------------------------
-    # normalizar CEP
-    # -------------------------------------
-    def normalize_cep(series):
-        return (
-            series
-            .astype(str)
-            .str.replace(r"\.0$", "", regex=True)
-            .str.replace(r"\D", "", regex=True)
-            .str.zfill(8)
-        )
-    
-    # ext["cep_consultado"] = (
-    #     ext["cep_consultado"]
-    #     .astype(str)
-    #     .str.replace(".0", "", regex=False)
-    #     .str.zfill(8)
-    # )
-
-    ext = ext.rename(
-        columns={
-            "latitude": "lat_new",
-            "longitude": "lon_new"
-        }
+    # Normaliza e remove duplicatas ANTES do merge para não multiplicar linhas do df
+    ext["cep_consultado"] = normalize_cep_series(ext["cep_consultado"])
+    ext = (
+        ext[["cep_consultado", "latitude", "longitude"]]
+        .dropna()
+        .drop_duplicates(subset=["cep_consultado"])
+        .rename(columns={"latitude": "lat_new", "longitude": "lon_new"})
     )
 
-    ext = ext[
-        ["cep_consultado", "lat_new", "lon_new"]
-    ].dropna()
-    
-                              
-    # -------------------------------------
-    # merge
-    # -------------------------------------
-    df["cep_clean"] = normalize_cep(df["cep_clean"])
-    ext["cep_consultado"] = normalize_cep(ext["cep_consultado"])
+    df = df.merge(ext, left_on="cep_clean", right_on="cep_consultado", how="left")
 
-    df = df.merge(
-        ext,
-        left_on="cep_clean",
-        right_on="cep_consultado",
-        how="left"
-    )
-    
-    df = df.drop_duplicates()
-
-    # -------------------------------------
-    # atualizar apenas missings
-    # -------------------------------------
-    mask = (
-        df["geo_source"] == "missing"
-    ) & (
-        df["lat_new"].notna()
-    )
-
-    updated = mask.sum()
+    mask = (df["geo_source"] == "missing") & (df["lat_new"].notna())
+    updated = int(mask.sum())
 
     df.loc[mask, "lat"] = df.loc[mask, "lat_new"]
     df.loc[mask, "lon"] = df.loc[mask, "lon_new"]
     df.loc[mask, "geo_source"] = "base_cep_aberto"
     df.loc[mask, "geo_status"] = True
 
-    # -------------------------------------
-    # persistir cache
-    # -------------------------------------
+    # Persiste em lote no DuckDB
     if persist_cache and updated > 0:
-        con = duckdb.connect(DB_PATH)
-
-        rows = df.loc[mask, ["cep_clean", "lat", "lon"]].drop_duplicates()
-
-        for row in rows.itertuples(index=False):
-            con.execute("""
-                INSERT OR REPLACE INTO cep_cache
-                VALUES (?, ?, ?, ?)
-            """, [
-                row.cep_clean,
-                row.lat,
-                row.lon,
-                "base_cep_aberto"
-            ])
-
+        con = init_db(db_path)
+        to_cache = (
+            df.loc[mask, ["cep_clean", "lat", "lon"]]
+            .drop_duplicates(subset=["cep_clean"])
+            .assign(source="base_cep_aberto")
+        )
+        con.register("new_cep_aberto", to_cache)
+        con.execute("""
+            INSERT OR REPLACE INTO cep_cache (cep, lat, lon, source)
+            SELECT cep_clean, lat, lon, source FROM new_cep_aberto
+        """)
         con.close()
 
-    # -------------------------------------
-    # limpeza
-    # -------------------------------------
-    df = df.drop(
-        columns=[
-            "cep_consultado",
-            "lat_new",
-            "lon_new"
-        ],
-        errors="ignore"
-    )
+    df = df.drop(columns=["cep_consultado", "lat_new", "lon_new"], errors="ignore")
 
     print(f"✅ CEPs enriquecidos via CEP Aberto: {updated}")
     print(f"📊 Cobertura final: {df['geo_status'].mean():.2%}")
