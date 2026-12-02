@@ -113,7 +113,7 @@ def consultar_cep_aberto(
     novos_resultados = []
 
     for i, cep in enumerate(tqdm(ceps_pendentes, desc="Consultando CEP Aberto"), start=1):
-        url = f"https://cepaberto.com{cep}"
+        url = f"https://www.cepaberto.com/api/v3/cep?cep={cep}"
 
         try:
             response = session.get(url, timeout=15)
