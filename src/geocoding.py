@@ -18,13 +18,20 @@ def normalize_cep(cep) -> Optional[str]:
     if pd.isna(cep):
         return None
 
-    cep = str(cep).strip().split(".")[0]
-    cep = re.sub(r"\D", "", cep)
+    digits = re.sub(r"\D", "", str(cep).strip().split(".")[0])
 
-    if not cep or len(cep) > 8:
+    # Descarta vazios, zeros puros ("0", "00000000") ou tamanhos fora de 7-8 dígitos
+    if not digits or set(digits) == {"0"} or len(digits) < 7 or len(digits) > 8:
         return None
 
-    return cep.zfill(8)
+    if len(digits) == 7:
+        # Prefixo 1xxxx-xxx pertence a SP (01xxx-xxx) -> completa zero à esquerda
+        if digits.startswith("1"):
+            return digits.zfill(8)
+        # Prefixos 2 a 9 (RJ, MG, PE, etc.) -> zero truncado à direita no ESTBAN antigo
+        return digits.ljust(8, "0")
+
+    return digits
 
 
 def normalize_cep_series(series: pd.Series) -> pd.Series:
@@ -37,8 +44,23 @@ def normalize_cep_series(series: pd.Series) -> pd.Series:
         .str[0]
         .str.replace(r"\D", "", regex=True)
     )
-    valid = cleaned.where((cleaned.str.len() > 0) & (cleaned.str.len() <= 8))
-    return valid.str.zfill(8).reindex(series.index)
+
+    # Descarta zeros puros ("0", "00000000") e tamanhos menores que 7 ou maiores que 8
+    is_not_zero = cleaned.str.strip("0") != ""
+    valid_len = cleaned.str.len().between(7, 8)
+    valid = cleaned.where(is_not_zero & valid_len).dropna()
+
+    # Trata casos de 7 dígitos:
+    # - Começando com '1' (SP: 01xxx-xxx) -> zero à esquerda
+    # - Começando com '2' a '9' (RJ, PE, etc.) -> zero truncado à direita
+    is_len_7 = valid.str.len() == 7
+    starts_with_1 = valid.str.startswith("1")
+
+    valid = valid.where(~(is_len_7 & starts_with_1), valid.str.zfill(8))
+    valid = valid.where(~(is_len_7 & ~starts_with_1), valid.str.ljust(8, "0"))
+
+    return valid.reindex(series.index)
+
 
 
 # -------------------------------------
