@@ -18,10 +18,13 @@ def normalize_cep(cep) -> Optional[str]:
     if pd.isna(cep):
         return None
 
-    cep = str(cep).split(".")[0]
+    cep = str(cep).strip().split(".")[0]
     cep = re.sub(r"\D", "", cep)
 
-    return cep if len(cep) == 8 else None
+    if not cep or len(cep) > 8:
+        return None
+
+    return cep.zfill(8)
 
 
 def normalize_cep_series(series: pd.Series) -> pd.Series:
@@ -29,12 +32,13 @@ def normalize_cep_series(series: pd.Series) -> pd.Series:
     cleaned = (
         series.dropna()
         .astype(str)
+        .str.strip()
         .str.split(".")
         .str[0]
         .str.replace(r"\D", "", regex=True)
     )
-    valid = cleaned.where(cleaned.str.len() == 8)
-    return valid.reindex(series.index)
+    valid = cleaned.where((cleaned.str.len() > 0) & (cleaned.str.len() <= 8))
+    return valid.str.zfill(8).reindex(series.index)
 
 
 # -------------------------------------
