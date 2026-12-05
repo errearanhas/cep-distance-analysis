@@ -1,85 +1,155 @@
 # cep-distance-analysis
 
-Large-scale distance estimation between Brazilian ZIP codes (CEPs) using Python, OpenStreetMap, and OSRM.
+Geospatial analysis of distances between companies, banks, and Pacifying Police Units (UPPs) in Brazil, using Python and OpenStreetMap road networks.
 
 ---
 
-##  Overview
+## Overview
 
-This project provides a reproducible pipeline to compute distances between pairs of Brazilian ZIP codes (CEPs), supporting:
+This project provides a reproducible geospatial pipeline for estimating distances between geographic entities, supporting:
 
-- 🚗 Driving distance
-- 🚶 Walking distance
-- 📦 Batch processing (thousands of pairs)
-- ⚡ Routing using OSRM (local)
-- 🔁 Fully reproducible workflow (offline-first)
+- **Geographic distance:** straight-line distance between coordinates.
+- **Driving distance:** shortest path through the road network.
+- **Walking distance:** shortest path through the pedestrian network.
+- **Multiple entity types:** companies, banks and UPPs (and potentially other points of interest).
+- **Large-scale processing:** batch computation using local graph data.
+- **Reproducible routing:** local road-network graphs, without relying on commercial routing APIs.
 
-The solution is mainly designed for **research applications and geospatial analysis**, avoiding high costs associated with commercial APIs.
+The project was developed to estimate distances between Brazilian ZIP codes (CEPs) for studying the spatial distribution and accessibility of businesses and institutions, and the source code is organized into modules to separate data preparation, graph operations, distance computation, and supporting utilities.
 
----
-
-##  Motivation
-
-Estimating distances between large volumes of geographic points using commercial services like Google Maps can be:
-
-- 💸 Expensive (high costs per request)
-- 🚫 Rate-limited
-- 🔒 Non-reproducible
-
-This project addresses these limitations by using:
-
-- **OpenStreetMap (OSM)** → open geospatial data  
-- **OSRM (Open Source Routing Machine)** → fast routing engine  
-- **Python pipeline** → storage, orchestration and processing
+The current research application focuses on the relationship between companies, banks, and 38 UPPs in Rio de Janeiro, Brazil. 
 
 ---
 
-##  Architecture
+## Motivation
 
-CEPs (Input) → Cleaning (Python) → Geocoding (Cache) → Pairs generation → OSRM engine → Parallel processing → Storage → Validation
+Estimating distances between large volumes of geographic points using commercial services such as Google Maps can be:
+
+- 💸 xpensive, due to per-request pricing.
+- 🚫 RSubject to rate limits and usage restrictions.
+- 🔒 Difficult to reproduce consistently over time.
+
+This project addresses these limitations through open geospatial data and local network analysis.
+
+The main components are:
+
+- **OpenStreetMap (OSM):** open geographic data used to obtain road and pedestrian networks.
+- **OSM PBF extracts:** local datasets used to build network graphs.
+- **Python geospatial libraries:** data preparation, geocoding, network analysis, and distance computation.
+
+This approach provides greater control over the data, processing pipeline, and routing methodology.
 
 ---
 
-##  Tech Stack
+## Architecture
 
-| Component        | Technology |
-|----------------|----------|
-| Language        | Python 3 |
-| Routing Engine  | OSRM |
-| Map Data        | OpenStreetMap |
-| Data Processing | Pandas / NumPy |
-| Storage         | Parquet / DuckDB |
-| HTTP Requests   | Requests |
-| Parallelism     | multiprocessing |
+The project follows a modular workflow:
+
+```text
+Input datasets
+      |
+      v
+Geocoding and coordinate enrichment
+      |
+      v
+Road network extraction (OSM PBF)
+      |
+      v
+Graph construction
+  |           |
+  v           v
+Driving     Walking
+  graph      graph
+  |           |
+  +-----+-----+
+        |
+        v
+Nearest network node assignment
+        |
+        v
+Distance computation
+  |          |
+  v          v
+Geographic  Network
+distance    shortest paths
+            (Dijkstra)
+        |
+        v
+Distance matrices
+        |
+        v
+Validation and storage
+   (Parquet / DTA / DuckDB)
+```
+
+### Main processing stages
+
+1. **Data preparation:** cleaning and standardization of input datasets containing CEPs and entity identifiers.
+2. **Geocoding:** obtaining geographic coordinates through OpenStreetMap data, CEP Aberto, caching, and complementary procedures.
+3. **Network extraction:** extracting driving and walking networks from local OpenStreetMap PBF files.
+4. **Graph construction:** building directed network graphs for different transportation modes.
+5. **Nearest-node assignment:** associating each geographic point with its nearest node in the corresponding network.
+6. **Distance computation:** calculating straight-line distances and shortest paths through the road and pedestrian networks.
+7. **Storage and validation:** organizing distance matrices and intermediate datasets in efficient formats for subsequent analysis.
 
 ---
 
-##  Installation
+## Tech Stack
 
-##### 1. Clone the repository
+| Component | Technology |
+|---|---|
+| Programming language | Python 3 |
+| Geospatial data | OpenStreetMap |
+| OSM data extraction | PyOsmium / Pyrosm |
+| Network analysis | OSMnx / NetworkX |
+| Data processing | Pandas / NumPy |
+| Geospatial processing | GeoPandas / Shapely |
+| Geocoding and caching | CEP Aberto / DuckDB |
+| Storage | Parquet / DuckDB |
+
+---
+
+## Installation
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/errearanhas/cep-distance-analysis.git
 cd cep-distance-analysis
 ```
 
-##### 2. Create environment
+### 2. Create a virtual environment
 
 ```bash
 python -m venv venv
-source venv/bin/activate  # Linux / Mac
-venv\Scripts\activate     # Windows
 ```
 
-##### 3. Install dependencies
+Activate it:
+
+```bash
+# Linux / macOS
+source venv/bin/activate
+
+# Windows
+venv\Scripts\activate
+```
+
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
+### 4. Prepare input data
+
+Place the required input datasets and OpenStreetMap PBF extracts in the directories specified by the project configuration.
+
+Large source datasets and generated network graphs may need to be obtained or generated separately and are not necessarily included in the repository.
+
 ---
 
-##  Team
-[Matheus Moura](https://ebape.fgv.br/en/people/matheus-moura)
-<br>[Renato Aranha](https://errearanhas.github.io/)
-<br>[Lars Norden](https://ebape.fgv.br/en/people/lars-norden)
+## Team
+
+- [Matheus Moura](https://ebape.fgv.br/en/people/matheus-moura)
+- [Renato Aranha](https://errearanhas.github.io/)
+- [Lars Norden](https://ebape.fgv.br/en/people/lars-norden)
