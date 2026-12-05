@@ -19,9 +19,9 @@ Complexo São Carlos,Complexo São Carlos,2011-05-01,20211018.0,"Rua Prof. Lavaq
 Morro da Mangueira ,Morro da Mangueira ,2011-11-01,21775710.0,"Av. Neves, 94 - Mangueira, Rio de Janeiro - RJ",North,MANGUEIRA,RJ,2011-11-03,21775710,,,missing,False
 Vidigal,Vidigal,2012-01-01,22450242.0,"Av. Presidente João Goulart, 2 - Vidigal, Rio de Janeiro - RJ",South,VIDIGAL,RJ,2012-01-18,22450242,-22.9947345,-43.2357598,osm,True
 Fazendinha,Fazendinha,2012-04-01,21061700.0,"Rua São Cristovão - Complexo do Alemão, Rio de Janeiro - RJ",North,COMPLEXO DO ALEMAO,RJ,2012-04-18,21061700,-22.8576289,-43.2692449,osm,True
-Nova Brasília,Nova Brasília,2012-04-01,,"Rua da Assembléia, 65 - Complexo do Alemão, Rio de Janeiro - RJ",North,COMPLEXO DO ALEMAO,RJ,2012-04-18,,,,,False
+Nova Brasília,Nova Brasília,2012-04-01,,"Rua da Assembléia, 65 - Complexo do Alemão, Rio de Janeiro - RJ",North,COMPLEXO DO ALEMAO,RJ,2012-04-18,,,,missing,False
 Morro do Adeus/Baiana,Morro do Adeus/Baiana,2012-05-01,21050144.0,"Complexo do Alemão, Rio de Janeiro - RJ",North,COMPLEXO DO ALEMAO,RJ,2012-05-11,21050144,,,missing,False
-Morro do Alemão/Pedra do Sapo,Morro do Alemão/Pedra do Sapo,2012-05-01,,,North,COMPLEXO DO ALEMAO,RJ,2012-05-30,,,,,False
+Morro do Alemão/Pedra do Sapo,Morro do Alemão/Pedra do Sapo,2012-05-01,,,North,COMPLEXO DO ALEMAO,RJ,2012-05-30,,,,missing,False
 Fé/ Sereno,Fé/ Sereno,2012-06-01,21210154.0,"Rua Maturaca, 2 - Penha Circular, Rio de Janeiro - RJ",North,PENHA CIRCULAR,RJ,2012-06-27,21210154,,,missing,False
 Chatuba ,Chatuba ,2012-06-01,21210004.0,"Rua Silva Passos - Penha, Rio de Janeiro - RJ",North,PENHA,RJ,2012-06-27,21210004,,,missing,False
 Parque Proletário,Parque Proletário,2012-08-01,21210500.0,"Rua Flora Lôbo, 21-99 - Penha Circular, Rio de Janeiro - RJ",North,PENHA CIRCULAR,RJ,2012-08-28,21210500,,,missing,False
