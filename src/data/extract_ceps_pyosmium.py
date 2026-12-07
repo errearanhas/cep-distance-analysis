@@ -20,6 +20,8 @@ Exemplos de uso no terminal:
 import argparse
 import os
 import re
+import sys
+from pathlib import Path
 import osmium
 import pandas as pd
 from tqdm import tqdm
@@ -120,6 +122,14 @@ def main(pbf_path, output_file=DEFAULT_OUTPUT):
 
 
 if __name__ == "__main__":
+
+    # Configurar ambiente
+    raiz_projeto = Path.cwd().parents[1]
+    
+    if str(raiz_projeto) not in sys.path:
+        sys.path.insert(0, str(raiz_projeto))
+
+    # Parser
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawTextHelpFormatter

@@ -1,5 +1,7 @@
 import os
 import re
+import sys
+from pathlib import Path
 import time
 import pandas as pd
 import requests
@@ -64,9 +66,15 @@ def consultar_cep_aberto(
     Consulta CEPs com geo_source == 'missing' na API v3 do CEP Aberto,
     com deduplicação e salvamento incremental em CSV.
     """
-    
+
     df = df.copy()
 
+    # Configurar ambiente
+    raiz_projeto = Path.cwd().parents[1]
+    
+    if str(raiz_projeto) not in sys.path:
+        sys.path.insert(0, str(raiz_projeto))
+    
     # Garante que cep_clean esteja atualizado com a regra de normalização
     if cep_col not in df.columns and raw_cep_col in df.columns:
         df[cep_col] = df[raw_cep_col].apply(_limpar_cep_str)

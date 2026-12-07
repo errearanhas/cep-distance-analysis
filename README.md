@@ -19,6 +19,46 @@ The project was developed to estimate distances between Brazilian ZIP codes (CEP
 
 The current research application focuses on the relationship between companies, banks, and 38 UPPs in Rio de Janeiro, Brazil. 
 
+* Repository structure (main folders and files):
+
+```text
+cep-distance-analysis/
+│
+├── data/
+│   ├── city_graphs/
+│   ├── raw/
+│   └── processed/
+│       ├── CEP_ABERTO/
+│       ├── distances/
+│       └── OSM/
+│
+├── notebooks/
+│   ├── 01_get_from_OSM.ipynb
+│   ├── 02_get_from_cep_aberto.ipynb
+│   ├── 03_enrich_with_cep_aberto.ipynb
+│   ├── 04_get_from_viacep.ipynb
+│   ├── 05_sanity_check.ipynb
+│   ├── 06_get_graphs.ipynb
+│   └── 07_get_dists.ipynb
+│
+├── src/
+│   ├── data/
+│   │   ├── extract_ceps_pyosmium.py
+│   │   ├── geocoding.py
+│   │   └── search_cep_aberto.py
+│   │
+│   └── distances/
+│       ├── geographic.py
+│       ├── matrices.py
+│       ├── network_nodes.py
+│       └── network.py
+│
+│
+├── README.md
+├── requirements.txt
+└── .gitignore
+```
+
 ---
 
 ## Motivation

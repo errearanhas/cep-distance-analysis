@@ -7,8 +7,8 @@ import pandas as pd
 # -------------------------------------
 # CONFIG
 # -------------------------------------
-DB_PATH = "data/cache/cep_cache.duckdb"
-OSM_BASE_PATH = "data/raw/cep_latlon_osm.parquet"
+DB_PATH = "../../data/cache/cep_cache.duckdb"
+OSM_BASE_PATH = "../../data/raw/cep_latlon_osm.parquet"
 
 
 # -------------------------------------
