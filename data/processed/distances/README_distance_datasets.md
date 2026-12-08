@@ -1,4 +1,4 @@
-# Documentação Técnica do Dataset: Matrizes de Distâncias Espaciais e Viárias — Empresas, Instituições Bancárias e UPPs (RJ)
+# Documentação Técnica do Dataset: Matrizes de Distâncias Espaciais e Viárias — Empresas, Instituições Bancárias e UPPs (Rio de Janeiro, Brasil)
 
 ---
 
@@ -9,7 +9,7 @@
 * **Versão:** 1.0.0
 * **Data de Criação:** 2026-12-03
 * **Cobertura Geográfica Utilizada no levantamento:** Estado do Rio de Janeiro, RJ, Brasil.
-* **Recorte Temporal dos Dados Espaciais (Grafo da malha viária):** Snapshot OpenStreetMap Sudeste (`26/11/2026` — arquivo `sudeste-261129.osm.pbf`).
+* **Recorte Temporal dos Dados Espaciais (Grafo da malha viária):** Snapshot OpenStreetMap Sudeste (`26/Nov/2026` — arquivo `sudeste-261129.osm.pbf`).
 
 ---
 
@@ -32,7 +32,7 @@ Todas as matrizes possuem o formato `N entidades (linhas) × 38 UPPs (colunas)`,
 
 ### 3.1. Fontes Primárias e Geolocalização
 1. **Extração Base via OpenStreetMap (OSM):** A partir do arquivo binário regional `sudeste-261129.osm.pbf`, foram filtrados os nós (*nodes*) contendo a tag `addr:postcode` dentro dos limites geográficos da região Sudeste. Para cada CEP único, calculou-se o centroide (média das coordenadas de latitude e longitude), consolidado em formato Parquet.
-2. **Pareamento (Merge):** A base original contendo os CEPs das empresas e instituições bancárias foi cruzada com a base de centroides extraída do OSM para atribuição de latitude e longitude.
+2. **Pareamento (Merge):** A base original contendo os CEPs das empresas e instituições bancárias foi cruzada com a base de centroides de lat/long extraída do OSM para atribuição de latitude e longitude.
 3. **Fallback via API Externa:** Os registros cujos CEPs não constavam na base do OpenStreetMap foram consultados via API do serviço **CEP Aberto** para complementação das coordenadas geográficas.
 
 ### 3.2. Cálculo das Métricas de Distância
