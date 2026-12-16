@@ -19,7 +19,7 @@ The project was developed to estimate distances between Brazilian ZIP codes (CEP
 
 The current research application focuses on the relationship between companies, banks, and 38 UPPs in Rio de Janeiro, Brazil. 
 
-* Repository structure (main folders and files):
+* Repository structure (folders and main files):
 
 ```text
 cep-distance-analysis/
@@ -30,6 +30,7 @@ cep-distance-analysis/
 │   └── processed/
 │       ├── CEP_ABERTO/
 │       ├── distances/
+│       ├── distances_invert/
 │       └── OSM/
 │
 ├── notebooks/
